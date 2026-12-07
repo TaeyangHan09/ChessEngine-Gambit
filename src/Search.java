@@ -89,7 +89,7 @@ public class Search
                 return tablebaseScore;
             }
         }
-        if(depth>=4&&(transpositionTableIndex==-1||TranspositionTable.moveAt(transpositionTableIndex)==0))
+        if(depth>=2&&(transpositionTableIndex==-1||TranspositionTable.moveAt(transpositionTableIndex)==0))
         {
             depth--;
         }
@@ -130,14 +130,18 @@ public class Search
             improvingStep=1;
         }
         boolean pvNode=beta-alpha>1;
-        if(!pvNode&&!inCheck&&depth<=4&&beta<checkmate-1000&&beta>-checkmate+1000&&staticEval-(117*depth-102*improvingStep)>=beta)
+        if(!pvNode&&!inCheck&&depth<=3&&beta<checkmate-1000&&beta>-checkmate+1000&&staticEval-(121*depth-98*improvingStep)>=beta)
         {
             return staticEval;
         }
         if(nullAllowed&&!inCheck&&depth>=3&&beta<checkmate-1000&&hasPieces(board)&&staticEval>=beta)
         {
             board.makeNullMove();
-            int nullMoveReduction=(2388+depth*298+Math.min(3072,(staticEval-beta)*95/64))>>10;
+            if(individualMovementCount<150)
+            {
+                movedPieceSquareAt[individualMovementCount]=-1;
+            }
+            int nullMoveReduction=(2438+depth*313+Math.min(3072,(staticEval-beta)*74/64))>>10;
             int nullDepth=depth-1-nullMoveReduction;
             if(nullDepth<0)
             {
@@ -166,27 +170,14 @@ public class Search
         {
             currentCounterMove=counterMoves[Move.unbitpackcurrentPosition(previousMove)][Move.unbitpackchangedPosition(previousMove)];
         }
-        moves=orderMoves(board,moves,individualMovementCount);
-        int counterMoveHere=currentCounterMove;
-        if(tableMove!=0)
-        {
-            for(int i=0;i<moves.length;i++)
-            {
-                if(moves[i]==tableMove)
-                {
-                    for(int j=i;j>0;j--)
-                    {
-                        moves[j]=moves[j-1];
-                    }
-                    moves[0]=tableMove;
-                    break;
-                }
-            }
-        }
+        long[]pickKeys = pickKeysAt[Math.min(individualMovementCount,149)*2+(excludedMove!=0?1:0)];
+        int moveCount=moves.length;
+        boolean tableMoveFirst=prepareMoves(board,moves,moveCount,pickKeys,individualMovementCount,tableMove);
+        int counterMoveHere =currentCounterMove;;
         int singularExtension=0;
-        if(excludedMove==0&&individualMovementCount>0&&individualMovementCount<100&&individualMovementCount<2*rootDepth&&depth>=7&&tableMove!=0&&moves.length>0&&moves[0]==tableMove&&singularTableFlag!=TranspositionTable.upper&&singularTableDepth>=depth-3&&Math.abs(singularTableScore)<checkmate-1000)
+        if(excludedMove==0&&individualMovementCount>0&&individualMovementCount<100&&individualMovementCount<2*rootDepth&&depth>=7&&tableMoveFirst&&!=0&&singularTableFlag!=TranspositionTable.upper&&singularTableDepth>=depth-3&&Math.abs(singularTableScore)<checkmate-1000)
         {
-            int singularBeta=singularTableScore-depth*2;
+            int singularBeta=singularTableScore-depth*22/8;
             excludedMoveAt[individualMovementCount]=tableMove;
             setKnownInCheck(individualMovementCount,inCheck?1:0);
             int singularScore=negamax(board,(depth-1)/2,individualMovementCount,singularBeta-1,singularBeta,false);
