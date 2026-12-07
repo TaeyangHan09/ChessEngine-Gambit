@@ -45,223 +45,182 @@ public class MoveGenerator
     {
         int[] moves = Messi.get();
         int count = 0;
-        for (int square = 0; square < 64; square++) {
-            int piece = board.squares[square];
-            if (piece == Board.EMPTY) {
-                continue;
-            }
-            boolean pieceIsWhite = piece > 0;
-            if (pieceIsWhite != board.whiteToMove) {
-                continue;
-            }
-            int pieceType = Math.abs(piece);
-            if (pieceType == Board.Knight) {
-                int row = square / 8;
-                int column = square % 8;
-                for (int horseyjump = 0; horseyjump < 8; horseyjump++)
-                {
-                    int changedRow = row + knightRow[horseyjump];
-                    int changedColumn = column + knightColumn[horseyjump];
-                    if (changedRow < 0 || changedRow > 7 || changedColumn < 0 || changedColumn > 7) {
-                        continue;
-                    }
-                    int changedSquare = changedRow * 8 + changedColumn;
-                    int changedPiece = board.squares[changedSquare];
-                    if (changedPiece == Board.EMPTY)
-                    {
-                        if(!capturesOnly)
-                        {
-                            moves[count] = Move.bitpack(square, changedSquare, 0, false, false, false, false);
-                            count++;
-                        }
-                    }
-                    else if (changedPiece * piece < 0) {
-                        moves[count] = Move.bitpack(square, changedSquare, 0, true, false, false, false);
-                        count++;
-                    }
-
-                }
-
-            }
-            if (pieceType == Board.King) {
-                int row = square / 8;
-                int column = square % 8;
-                for (int mightykingwalk = 0; mightykingwalk < 8; mightykingwalk++)
-                {
-                    int changedRow = row + kingRow[mightykingwalk];
-                    int changedColumn = column + kingColumn[mightykingwalk];
-                    if (changedRow < 0 || changedRow > 7 || changedColumn < 0 || changedColumn > 7) {
-                        continue;
-                    }
-                    int changedSquare = changedRow * 8 + changedColumn;
-                    int changedPiece = board.squares[changedSquare];
-                    if (changedPiece == Board.EMPTY)
-                    {
-                        if(!capturesOnly)
-                        {
-                            moves[count] = Move.bitpack(square, changedSquare, 0, false, false, false, false);
-                            count++;
-                        }
-                    } else if (changedPiece * piece < 0) {
-                        moves[count] = Move.bitpack(square, changedSquare, 0, true, false, false, false);
-                        count++;
-                    }
-                }
-                if(pieceIsWhite&&square==60&&board.whiteKingside&&!capturesOnly)
-                {
-
-                    if(board.squares[61] == Board.EMPTY && board.squares[62] == Board.EMPTY &&board.squares[63] == Board.Rook&&!isSquareAttacked(board,60,false)&&!isSquareAttacked(board,61,false))
-                    {
-                        moves[count] = Move.bitpack(60,62,0,false,false,false,true);
-                        count++;
-                    }
-                }
-                if(pieceIsWhite&&square==60&&board.whiteQueenside&&!capturesOnly)
-                {
-
-                    if(board.squares[59] == Board.EMPTY &&board.squares[58]==Board.EMPTY&& board.squares[57] == Board.EMPTY &&board.squares[56] == Board.Rook&&!isSquareAttacked(board,60,false)&&!isSquareAttacked(board,59,false))
-                    {
-                        moves[count] = Move.bitpack(60,58,0,false,false,false,true);
-                        count++;
-                    }
-                }
-                if(!pieceIsWhite&&square==4&&board.blackKingside&&!capturesOnly)
-                {
-
-                    if(board.squares[5] == Board.EMPTY && board.squares[6] == Board.EMPTY &&board.squares[7] == -Board.Rook&&!isSquareAttacked(board,4,true)&&!isSquareAttacked(board,5,true))
-                    {
-                        moves[count] = Move.bitpack(4,6,0,false,false,false,true);
-                        count++;
-                    }
-                }
-                if(!pieceIsWhite&&square==4&&board.blackQueenside&&!capturesOnly)
-                {
-
-                    if(board.squares[3] == Board.EMPTY &&board.squares[2]==Board.EMPTY&& board.squares[1] == Board.EMPTY &&board.squares[0] == -Board.Rook&&!isSquareAttacked(board,4,true)&&!isSquareAttacked(board,3,true))
-                    {
-                        moves[count] = Move.bitpack(4,2,0,false,false,false,true);
-                        count++;
-                    }
-                }
-            }
-            if (pieceType == Board.Rook) {
-                count = sliders(board, square, rookRow, rookColumn, moves, count,capturesOnly);
-            }
-            if (pieceType == Board.Bishop) {
-                count = sliders(board, square, bishopRow, bishopColumn, moves, count,capturesOnly);
-            }
-            if (pieceType == Board.Queen) {
-                count = sliders(board, square, rookRow, rookColumn, moves, count,capturesOnly);
-                count = sliders(board, square, bishopRow, bishopColumn, moves, count,capturesOnly);
-            }
-            if (pieceType == Board.Pawn)
+        boolean pieceIsWhite=board.whiteToMove;
+        long ownPiece=pieceIsWhite?board.whitePieces:board.blackPieces;
+        long enemyPiece=pieceIsWhite?board.blackPieces:board.whitePieces;
+        long occupied=ownPiece|enemyPiece;
+        long remainingPieces=ownPiece;
+        while(remainingPieces!=0)
+        {
+            int square = Long.numberOfTrailingZeros(remainingPieces);
+            remainingPieces&=remainingPieces-1;
+            int pieceType = Math.abs(board.squares[square]);
+            if(pieceType==Board.Knight)
             {
-
-                int row = square / 8;
-                int column = square % 8;
+                count=addJump(moves,count,square,Bitboard.horsyAttack[square]&~ownPiece,enemyPiece,capturesOnly);
+            }
+            else if(pieceType==Board.King)
+            {
+                count=addJump(moves,count,square,Bitboard.kingAttack[square]&~ownPiece,enemyPiece,capturesOnly);
+                if(!capturesOnly)
+                {
+                    if(pieceIsWhite&&square==60&&board.whiteKingside)
+                    {
+                        if(board.squares[61]==Board.EMPTY&& board.squares[62]==Board.EMPTY&&board.squares[63]==Board.Rook&&!isSquareAttacked(board,60,false)&&!isSquareAttacked(board,61,false))
+                        {
+                            moves[count]=Move.bitpack(60,62,0,false,false,false,true);
+                            count++;
+                        }
+                    }
+                    if(pieceIsWhite&&square==60&&board.whiteQueenside)
+                    {
+                        if(board.squares[59]==Board.EMPTY&& board.squares[58]==Board.EMPTY&&board.squares[57]==Board.EMPTY&&board.squares[56]==Board.Rook&&!isSquareAttacked(board,60,false)&&!isSquareAttacked(board,59,false))
+                        {
+                            moves[count]=Move.bitpack(60,58,0,false,false,false,true);
+                            count++;
+                        }
+                    }
+                    if(!pieceIsWhite&&square==4&&board.blackKingside)
+                    {
+                        if(board.squares[5]==Board.EMPTY&&board.squares[6]==Board.EMPTY&&board.squares[7]==-Board.Rook&&!isSquareAttacked(board,4,true)&&!isSquareAttacked(board,5,true))
+                        {
+                            moves[count]=Move.bitpack(4,6,0,false,false,false,true);
+                            count++;
+                        }
+                    }
+                    if(!pieceIsWhite&&square==4&&board.blackQueenside)
+                    {
+                        if(board.squares[3]==Board.EMPTY&& board.squares[2]==Board.EMPTY&&board.squares[1]==Board.EMPTY&&board.squares[0]==-Board.Rook&&!isSquareAttacked(board,4,true)&&!isSquareAttacked(board,3,true))
+                        {
+                            moves[count]=Move.bitpack(4,2,0,false,false,false,true);
+                            count++;
+                        }
+                    }
+                }
+            }
+            else if(pieceType==Board.Rook)
+            {
+                count=sliders(moves,count,square,0,4,occupied,ownPiece,enemyPiece,capturesOnly);
+            }
+            else if(pieceType==Board.Bishop)
+            {
+                count=sliders(moves,count,square,4,8,occupied,ownPiece,enemyPiece,capturesOnly);
+            }
+            else if(pieceType==Board.Queen)
+            {
+                count=sliders(moves,count,square,0,8,occupied,ownPiece,enemyPiece,capturesOnly);
+            }
+            else if(pieceType==Board.Pawn)
+            {
+                int row=square/8;
                 int direction;
                 int startingRow;
                 int promotionRow;
-                if (pieceIsWhite) {
-                    direction = -1;
-                    startingRow = 6;
-                    promotionRow=0;
-                } else {
-                    direction = 1;
-                    startingRow = 1;
-                    promotionRow = 7;
-                }
-                int oneStep = row + direction;
-                if (oneStep >= 0 && oneStep <= 7)
+                if(pieceIsWhite)
                 {
-                    int changedoneStep = oneStep * 8 + column;
-                    if (board.squares[changedoneStep] == Board.EMPTY)
+                    direction=-8;
+                    startingRow=6;
+                    promotionRow=0;
+                }
+                else
+                {
+                    direction=8;
+                    startingRow=1;
+                    promotionRow=7;
+                }
+                int oneStep = row+(pieceIsWhite?-1:1);
+                int changedoneStep =square+direction;
+                if((occupied&(1L<<changedoneStep))==0)
+                {
+                    if(oneStep==promotionRow)
+                    {
+                        count=addPromotions(moves,count,square,changedoneStep,false,capturesOnly);
+                    }
+                    else if(!capturesOnly)
+                    {
+                        moves[count]=Move.bitpack(square,changedoneStep,0,false,false,false,false);
+                        count++;
+                    }
+                    if(row==startingRow&&!capturesOnly)
+                    {
+                        int twoStreps=changedoneStep+direction;
+                        if((occupied&(1L<<twoStreps))==0)
+                        {
+                            moves[count]=Move.bitpack(square,twoStreps,0,false,false,true,false);
+                            count++;
+                        }
+                    }
+                }
+                long pawnTargets = Bitboard.pawnAttacks[pieceIsWhite?0:1][square];
+                while(pawnTargets!=0)
+                {
+                    int capturedSquare=Long.numberOfTrailingZeros(pawnTargets);
+                    pawnTargets&=pawnTargets-1;
+                    if((enemyPiece&(1L<<capturedSquare))!=0)
                     {
                         if(oneStep==promotionRow)
                         {
-                            count = addPromotions(moves,count,square,changedoneStep,false,capturesOnly);
-                        }
-                        else if(!capturesOnly)
-                        {
-                            moves[count] = Move.bitpack(square,changedoneStep,0,false,false,false,false);
-                            count++;
-                        }
-                        if (row == startingRow&&!   capturesOnly)
-                        {
-                            int twoSteps = (row + 2 * direction) * 8 + column;
-                            if (board.squares[twoSteps] == Board.EMPTY) {
-                                moves[count] = Move.bitpack(square, twoSteps, 0, false, false, true, false);
-                                count++;
-                            }
-                        }
-                    }
-                    for (int k = 0; k < 2; k++) {
-                        int captureRow = row + direction;
-                        int captureColumn = column + pawnCaptureColumn[k];
-                        if (captureRow < 0 || captureRow > 7 || captureColumn < 0 || captureColumn > 7) {
-                            continue;
-                        }
-                        int captureSquare = captureRow * 8 + captureColumn;
-                        int capturedPiece = board.squares[captureSquare];
-                        if (capturedPiece * piece < 0)
-                        {
-                            if(oneStep ==promotionRow)
-                            {
-                                count = addPromotions(moves,count,square,captureSquare,true,capturesOnly);
-                            }
-                            else
-                            {
-                                moves[count] = Move.bitpack(square,captureSquare,0,true,false,false,false);
-                                count ++;
-                            }
-                        }
-                        else if (captureSquare == board.enPassantSquare)
-                        {
-                            moves[count] = Move.bitpack(square,captureSquare,0,true,true,false,false);
-                            count++;
-                        }
-                    }
-
-                }
-            }
-            }
-            return Arrays.copyOf(moves, count);
-        }
-
-            private static int sliders (Board board,int square, int[] rowChanges, int[] columnChanges, int[] moves, int count,boolean captureOnly)
-            {
-                int piece = board.squares[square];
-                int row = square / 8;
-                int column = square % 8;
-                for (int direction = 0; direction < rowChanges.length; direction++) {
-                    int changedRow = row + rowChanges[direction];
-                    int changedColumn = column + columnChanges[direction];
-                    while (changedRow >= 0 && changedRow <= 7 && changedColumn >= 0 && changedColumn <= 7) {
-                        int changedSquare = changedRow * 8 + changedColumn;
-                        int changedPiece = board.squares[changedSquare];
-                        if (changedPiece == Board.EMPTY)
-                        {
-                            if(!captureOnly)
-                            {
-                                moves[count] = Move.bitpack(square, changedSquare, 0, false, false, false, false);
-                                count++;
-                            }
+                            count = addPromotions(moves,count,square,capturedSquare,true,capturesOnly);
                         }
                         else
                         {
-                            if (changedPiece * piece < 0) {
-                                moves[count] = Move.bitpack(square, changedSquare, 0, true, false, false, false);
-                                count++;
-                            }
-                            break;
+                            moves[count]=Move.bitpack(square,capturedSquare,0,true,false,false,false);
+                            count++;
                         }
-                        changedRow = changedRow + rowChanges[direction];
-                        changedColumn = changedColumn + columnChanges[direction];
                     }
-
+                    else if(capturedSquare==board.enPassantSquare)
+                    {
+                    moves[count]=Move.bitpack(square,capturedSquare,0,true,true,false,false);
+                        count++;
+                    }
                 }
-                return count;
             }
+        }
+        return Arrays.copyOf(moves, count);
+    }
+    private static int addJump(int[] moves,int count,int square,long targets,long enemyPiece,boolean capturesOnly)
+    {
+        if(capturesOnly)
+        {
+            targets&=enemyPiece;
+        }
+        while(targets!=0)
+        {
+            int changedSquare=Long.numberOfTrailingZeros(targets);
+            targets&=targets-1;
+            moves[count]=Move.bitpack(square,changedSquare,0,(enemyPiece&(1L<<changedSquare))!=0,false,false,false);
+            count++;
+        }
+        return count;
+    }
+    private static int sliders(int[] moves,int count,int square,int firstDirection,int lastDirection,long occupied,long ownPiece,long enemyPiece,boolean captureOnly)
+    {
+        for(int direction=firstDirection;direction<lastDirection;direction++)
+        {
+            long targets=Bitboard.rayAttack(direction,square,occupied)&~ownPiece;
+            if(captureOnly)
+            {
+                targets&=enemyPiece;
+            }
+            boolean towardsSmaller=Bitboard.towardSmaller[direction];
+            while(targets!=0)
+            {
+                int changedSquare;
+                if(towardsSmaller)
+                {
+                    changedSquare=63-Long.numberOfLeadingZeros(targets);
+                }
+                else
+                {
+                    changedSquare=Long.numberOfTrailingZeros(targets);
+                }
+                targets&=~(1L<<changedSquare);
+                moves[count]=Move.bitpack(square,changedSquare,0,(enemyPiece&(1L<<changedSquare))!=0,false,false,false);
+                count++;
+            }
+        }
+        return count;
+    }
             private static int addPromotions(int[] moves,int count, int from, int to, boolean capture,boolean queenOnly)
             {
                 int firstPromotion=0;

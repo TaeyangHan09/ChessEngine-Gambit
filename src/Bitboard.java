@@ -31,7 +31,7 @@ public class Bitboard
                 int stepColumn = column+directionColumn[i];
                 if(stepRow>=0&&stepRow<=7&&stepColumn>=0&&stepColumn<=7)
                 {
-                    kingAttack[square]=1L<<(stepRow*8+stepColumn);
+                    kingAttack[square]|=1L<<(stepRow*8+stepColumn);
                 }
             }
             for(int captureColumn=column-1;captureColumn<=column+1;captureColumn+=2)

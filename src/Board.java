@@ -647,6 +647,7 @@ public class Board {
             if(board.squares[square]!=EMPTY)
             {
                 board.pieceCount++;
+                board.flipPiece(board.squares[square],square);
             }
         }
         if(Nnue.ready)
