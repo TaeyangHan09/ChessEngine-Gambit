@@ -1,4 +1,4 @@
-public class Bitbaord
+public class Bitboard
 {
     public static final int up=0, down =1,left=2,right=3,upLeft=4, upRight=5,downLeft=6,downRight=7;
     private static final int[] directionRow={-1,1,0,0,-1,-1,1,1};
@@ -6,7 +6,7 @@ public class Bitbaord
     public static final boolean[] towardSmaller={true,false,true,false,true,true,false,false};
     public static final long[][] rays =new long[8][64];
     public static final long[] horsyAttack = new long[64];
-    public static final long[] kingAttacks=new long[64];
+    public static final long[] kingAttack=new long[64];
     public static final long[][] pawnAttacks=new long[2][64];
     public static final int[][] directionBetween = new int[64][64];
     public static final long[] straightLines=new long[64];
@@ -31,7 +31,7 @@ public class Bitbaord
                 int stepColumn = column+directionColumn[i];
                 if(stepRow>=0&&stepRow<=7&&stepColumn>=0&&stepColumn<=7)
                 {
-                    horsyAttack[square]=1L<<(stepRow*8+stepColumn);
+                    kingAttack[square]=1L<<(stepRow*8+stepColumn);
                 }
             }
             for(int captureColumn=column-1;captureColumn<=column+1;captureColumn+=2)
@@ -54,7 +54,7 @@ public class Bitbaord
             {
                 int slideRow=row+directionRow[direction];
                 int slideColumn=column+directionColumn[direction];
-                while(slideRow>=0&&slideRow<=7&&slideColumn>0&&slideColumn<=7)
+                while(slideRow>=0&&slideRow<=7&&slideColumn>=0&&slideColumn<=7)
                 {
                     int changedSquare=slideRow*8+slideColumn;
                     rays[direction][square]|=1L<<changedSquare;

@@ -27,6 +27,22 @@ public class Board {
     public final short[][] blackAccumulator=new short[Nnue.accumulatorStackSize][Nnue.hiddenSize];
     private final boolean[][] accumulatorReady=new boolean[2][Nnue.accumulatorStackSize];
     public int pieceCount=0;
+    public final long[] pieceBitboard= new long[13];
+    public long whitePieces=0;
+    public long blackPieces=0;
+    private void flipPiece(int piece,int square)
+    {
+        long squareBit=1L<<square;
+        pieceBitboard[piece+6]^=squareBit;
+        if(piece>0)
+        {
+            whitePieces^=squareBit;
+        }
+        else
+        {
+            blackPieces^=squareBit;
+        }
+    }
     private final boolean[] pendingNull=new boolean[Nnue.accumulatorStackSize];
     private final int[] pendingMovedPiece=new int[Nnue.accumulatorStackSize];
     private final int[] pendingFrom=new int[Nnue.accumulatorStackSize];
@@ -245,6 +261,36 @@ public class Board {
                 squares[3] = -Board.Rook;
             }
         }
+        if(captured!=EMPTY)
+        {
+            flipPiece(captured,capturedSquare);
+        }
+        flipPiece(piece, from);
+        flipPiece(squares[to],to);
+        if(isCastling)
+        {
+            int castleRook=piece>0?Board.Rook:-Board.Rook;
+            if(to==62)
+            {
+                flipPiece(castleRook,63);
+                flipPiece(castleRook,61);
+            }
+            if(to==58)
+            {
+                flipPiece(castleRook,56);
+                flipPiece(castleRook,59);
+            }
+            if(to==6)
+            {
+                flipPiece(castleRook,7);
+                flipPiece(castleRook,5);
+            }
+            if(to==2)
+            {
+                flipPiece(castleRook,0);
+                flipPiece(castleRook,3);
+            }
+        }
         if(Nnue.ready)
         {
             int castleRookFrom=-1;
@@ -390,9 +436,38 @@ public class Board {
         boolean isCastling = Move.unbitpackcastlingPosition(move);
         int capturedSquare = findCapturedSquare(from,to,isEnPassant);
         whiteToMove =!whiteToMove;
-        if(!whiteToMove)
-        {
+        if(!whiteToMove) {
             fullmoveNumber--;
+        }
+        flipPiece(squares[to],to);
+        flipPiece(movedpieceHistory[individualmoveCount],from);
+        if(capturedPieceHistory[individualmoveCount]!=EMPTY)
+        {
+            flipPiece(capturedPieceHistory[individualmoveCount],capturedSquare);
+        }
+        if(isCastling)
+        {
+            int castleRook=movedpieceHistory[individualmoveCount]>0?Board.Rook:-Board.Rook;
+            if(to==62)
+            {
+                flipPiece(castleRook,63);
+                flipPiece(castleRook,61);
+            }
+            if(to==58)
+            {
+                flipPiece(castleRook,56);
+                flipPiece(castleRook,59);
+            }
+            if(to==6)
+            {
+                flipPiece(castleRook,7);
+                flipPiece(castleRook,5);
+            }
+            if(to==2)
+            {
+                flipPiece(castleRook,0);
+                flipPiece(castleRook,3);
+            }
         }
         squares[from] = movedpieceHistory[individualmoveCount];
         int movedPiece = movedpieceHistory[individualmoveCount];
