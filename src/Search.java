@@ -225,7 +225,7 @@ public class Search
                 continue;
             }
             int lmrFollowUp=0;
-            if(individualMovementCount<128&&Move.unbitpackcapturePosition(move))
+            if(individualMovementCount<128&&!Move.unbitpackcapturePosition(move))
             {
                 lmrFollowUp=followUpScore(board,move,individualMovementCount);
             }
