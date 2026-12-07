@@ -134,7 +134,7 @@ public class Search
         {
             return staticEval;
         }
-        if(nullAllowed&&!inCheck&&depth>=3&&beta<checkmate-1000&&hasPieces(board)&&staticEval>=beta)
+        if(nullAllowed&&!inCheck&&depth>=3&&beta<checkmate-1000&&hasPieces(board)&&staticEval>=beta+13)
         {
             board.makeNullMove();
             if(individualMovementCount<150)
@@ -175,7 +175,7 @@ public class Search
         boolean tableMoveFirst=prepareMoves(board,moves,moveCount,pickKeys,individualMovementCount,tableMove);
         int counterMoveHere =currentCounterMove;;
         int singularExtension=0;
-        if(excludedMove==0&&individualMovementCount>0&&individualMovementCount<100&&individualMovementCount<2*rootDepth&&depth>=7&&tableMoveFirst&&!=0&&singularTableFlag!=TranspositionTable.upper&&singularTableDepth>=depth-3&&Math.abs(singularTableScore)<checkmate-1000)
+        if(excludedMove==0&&individualMovementCount>0&&individualMovementCount<100&&individualMovementCount<2*rootDepth&&depth>=7&&tableMoveFirst&&singularTableFlag!=TranspositionTable.upper&&singularTableDepth>=depth-3&&Math.abs(singularTableScore)<checkmate-1000)
         {
             int singularBeta=singularTableScore-depth*22/8;
             excludedMoveAt[individualMovementCount]=tableMove;
@@ -207,13 +207,14 @@ public class Search
         boolean mover = board.whiteToMove;
         int legalMoveCount=0;
         boolean skipQuietMoves=false;
-        for(int move:moves)
+        for(int pickIndex=0;pickIndex<moveCount;pickIndex++)
         {
+            int move=pickMove(pickKeys,pickIndex,moveCount);
             if(move==excludedMove)
             {
                 continue;
             }
-            if(!pvNode&&!inCheck&&depth<=3&&moveNumber>0&&Move.unbitpackcapturePosition(move)&&Move.unbitpackpromotionPosition(move)==0&&loseMaterial(board,move)&&staticExchange(board,move)<-92*depth)
+            if(!pvNode&&!inCheck&&depth<=3&&moveNumber>0&&Move.unbitpackcapturePosition(move)&&Move.unbitpackpromotionPosition(move)==0&&loseMaterial(board,move)&&staticExchange(board,move)<-99*depth)
             {
                 continue;
             }
@@ -223,6 +224,11 @@ public class Search
             {
                 continue;
             }
+            int lmrFollowUp=0;
+            if(individualMovementCount<128&&Move.unbitpackcapturePosition(move))
+            {
+                lmrFollowUp=followUpScore(board,move,individualMovementCount);
+            }
             board.makeMove(move);
             if(leavesKingAttacked(board,move,ownKingSquare,mover,inCheck))
             {
@@ -230,11 +236,12 @@ public class Search
                 continue;
             }
             legalMoveCount++;
+            setMovedPieceSquare(individualMovementCount,move,board);
             boolean checksOpponent=givesCheck(board,move,enemyKingSquare,mover);
             boolean quietMove=!Move.unbitpackcapturePosition(move)&&Move.unbitpackpromotionPosition(move)==0;
             if(!pvNode&&!inCheck&&quietMove&&!checksOpponent&&moveNumber>0&&bestScore>-checkmate+1000)
             {
-                int lateMoveCount=(247+depth*depth*69)/64;
+                int lateMoveCount=(293+depth*depth*83)/64;
                 if(!improving)
                 {
                     lateMoveCount=lateMoveCount/2+1;
@@ -246,7 +253,7 @@ public class Search
                     moveNumber++;
                     continue;
                 }
-                if(depth<=3&&staticEval+futilityMargin[depth]<=alpha)
+                if(depth<=4&&staticEval+futilityMargin[depth]<=alpha)
                 {
                     skipQuietMoves=true;
                     board.unmakeMove();
@@ -278,15 +285,19 @@ public class Search
                     reduction=lateMoveReduction[Math.min(depth,63)][Math.min(moveNumber,63)];
                     if(pvNode)
                     {
-                        reduction-=159;
+                        reduction-=517;
                     }
                     if(!improving)
                     {
-                        reduction+=199;
+                        reduction+=8;
                     }
                     if(move==counterMoveHere||(individualMovementCount<128&&(move==killers[individualMovementCount][0]||move==killers[individualMovementCount][1])))
                     {
-                        reduction+=184;
+                        reduction+=236;
+                    }
+                    if(tableMove!=0&&Move.unbitpackcapturePosition(tableMove))
+                    {
+                        reduction+=259;
                     }
                     reduction=reduction>>10;
                     int moverIndex;
@@ -298,8 +309,8 @@ public class Search
                     {
                         moverIndex=1;
                     }
-                    int moveHistoryScore=history[moverIndex][Move.unbitpackcurrentPosition(move)][Move.unbitpackchangedPosition(move)];
-                    reduction=reduction-Math.max(-2,Math.min(2,moveHistoryScore/1839));
+                    int moveHistoryScore=history[moverIndex][Move.unbitpackcurrentPosition(move)][Move.unbitpackchangedPosition(move)]+lmrFollowUp*87/64;
+                    reduction=reduction-Math.max(-2,Math.min(2,moveHistoryScore/1868));
                     if(reduction<0)
                     {
                         reduction=0;
@@ -340,9 +351,12 @@ public class Search
                         sideIndex = 1;
                     }
                     history[sideIndex][Move.unbitpackcurrentPosition(move)][Move.unbitpackchangedPosition(move)] += depth * depth;
+                    int followUpBonus =Math.min(depth*depth*10,1611);
+                    rewardFollowUp(board,move,individualMovementCount,followUpBonus);
                     for(int i=0;i<triedQuietCount;i++)
                     {
                         int triedMove= triedQuietMoves[i];
+                        rewardFollowUp(board,triedMove,individualMovementCount,-followUpBonus);
                         int triedFrom=Move.unbitpackcurrentPosition(triedMove);
                         int triedTo=Move.unbitpackchangedPosition(triedMove);
                         history[sideIndex][triedFrom][triedTo]=Math.max(history[sideIndex][triedFrom][triedTo]-depth*depth,-6000);
@@ -412,7 +426,7 @@ public class Search
     private final int[] excludedMoveAt=new int[130];
     private int rootDepth=0;
     private static final int[] value = {0,100,320,330,500,900,20000};
-    private static final int[] futilityMargin={0,156,310,464};
+    private static final int[] futilityMargin={0,165,322,479,636};
     private static final int[] exchangeValue={0,100,320,330,500,900,20000};
     private static final int[] seeKnightRow = {-2,-2,-1,-1,1,1,2,2};
     private static final int[] seeKnightColumn={-1,1,-2,2,-2,2,-1,1};
@@ -423,100 +437,42 @@ public class Search
     private final int[] wValue=new int[40];
     private static int cheapestAttacker(Board board,int target,boolean white,long removedSquare)
     {
-        int row=target/8;
-        int column=target%8;
-        int sign;
-        if(white)
+        int sign=white?1:-1;
+        long[] pieceBitboard=board.pieceBitboard;
+        long attackers=Bitboard.pawnAttacks[white?1:0][target]&pieceBitboard[sign*Board.Pawn+6]&~removedSquare;
+        if(attackers!=0)
         {
-            sign=1;
+            return Long.numberOfTrailingZeros(attackers);
         }
-        else
+        attackers=Bitboard.horsyAttack[target]&pieceBitboard[sign*Board.Knight+6]&~removedSquare;
+        if(attackers!=0)
         {
-            sign=-1;
+            return Long.numberOfTrailingZeros(attackers);
         }
-        int pawnRow;
-        if(white)
+        long occupied=(board.whitePieces|board.blackPieces)&~removedSquare;
+        long diagonalReach=Bitboard.bishopAttack(target,occupied);
+        attackers=diagonalReach&pieceBitboard[sign*Board.Bishop+6]&~removedSquare;
+        if(attackers!=0)
         {
-            pawnRow=row+1;
+            return Long.numberOfTrailingZeros(attackers);
         }
-        else
+        long straightReach=Bitboard.rookAttack(target,occupied);
+        attackers=straightReach&pieceBitboard[sign*Board.Rook+6]&~removedSquare;
+        if(attackers!=0)
         {
-            pawnRow=row-1;
+            return Long.numberOfTrailingZeros(attackers);
         }
-        if(pawnRow>=0&&pawnRow<=7)
+        attackers=(diagonalReach|straightReach)&pieceBitboard[sign*Board.Queen+6]&~removedSquare;
+        if(attackers!=0)
         {
-            for(int columnChange=-1;columnChange<=1;columnChange+=2)
-            {
-                int pawnColumn=column+columnChange;
-                if(pawnColumn<0||pawnColumn>7)
-                {
-                    continue;
-                }
-                int square=pawnRow*8+pawnColumn;
-                if((removedSquare&(1L<<square))==0&&board.squares[square]==sign*Board.Pawn)
-                {
-                    return square;
-                }
-            }
+            return Long.numberOfTrailingZeros(attackers);
         }
-        for(int jump=0;jump<8;jump++)
+        attackers=Bitboard.kingAttack[target]&pieceBitboard[sign*Board.King+6]&~removedSquare;
+        if(attackers!=0)
         {
-            int changedRow=row+seeKnightRow[jump];
-            int changedColumn=column+seeKnightColumn[jump];
-            if(changedRow<0||changedRow>7||changedColumn<0||changedColumn>7)
-            {
-                continue;
-            }
-            int square=changedRow*8+changedColumn;
-            if((removedSquare&(1L<<square))==0&&board.squares[square]==sign*Board.Knight)
-            {
-                return square;
-            }
+            return Long.numberOfTrailingZeros(attackers);
         }
-        int bestSquare=-1;
-        int bestValue=Integer.MAX_VALUE;
-        for(int direction=0;direction<8;direction++)
-        {
-            int rowChange;
-            int columnChange;
-            boolean diagonal=direction<4;
-            if(diagonal)
-            {
-                rowChange=seeDiagonalRow[direction];
-                columnChange=seeDiagonalColumn[direction];
-            }
-            else
-            {
-                rowChange=seeStraightRow[direction-4];
-                columnChange=seeStraightColumn[direction-4];
-            }
-            int changedRow=row+rowChange;
-            int changedColumn=column+columnChange;
-            boolean firstStep=true;
-            while(changedRow>=0&&changedRow<=7&&changedColumn>=0&&changedColumn<=7)
-            {
-                int square=changedRow*8+changedColumn;
-                if((removedSquare&(1L<<square))==0&&board.squares[square]!=Board.EMPTY)
-                {
-                    int piece=board.squares[square];
-                    if(piece*sign>0)
-                    {
-                        int pieceType=Math.abs(piece);
-                        boolean canAttack=pieceType==Board.Queen||(diagonal&&pieceType==Board.Bishop)||(!diagonal&&pieceType==Board.Rook)||(firstStep&&pieceType==Board.King);
-                        if(canAttack&&exchangeValue[pieceType]<bestValue)
-                        {
-                            bestValue=exchangeValue[pieceType];
-                            bestSquare=square;
-                        }
-                    }
-                    break;
-                }
-                firstStep=false;
-                changedRow+=rowChange;
-                changedColumn+=columnChange;
-            }
-        }
-        return bestSquare;
+        return -1;
     }
     private int staticExchange(Board board,int move)
     {
@@ -574,25 +530,9 @@ public class Search
 
     private static boolean hasPieces(Board board)
     {
-        for(int square=0;square<64;square++)
-        {
-            int piece = board.squares[square];
-            if(piece==Board.EMPTY)
-            {
-                continue;
-            }
-            boolean pieceIsWhite =piece>0;
-            if(pieceIsWhite!=board.whiteToMove)
-            {
-                continue;
-            }
-            int pieceType = Math.abs(piece);
-            if(pieceType!=Board.Pawn&&pieceType!=Board.King)
-            {
-                return true;
-            }
-        }
-        return false;
+        int sign=board.whiteToMove?1:-1;
+        long[] pieceBitboard=board.pieceBitboard;
+        return (pieceBitboard[sign*Board.Knight+6]|pieceBitboard[sign*Board.Bishop+6]|pieceBitboard[sign*Board.Rook+6]|pieceBitboard[sign*Board.Queen+6])!=0;
     }
     private int scoreMove(Board board,int move,int individualMovementCount)
     {
@@ -650,12 +590,67 @@ public class Search
             }
             else
             {
-                score+=Math.min(history[sideIndex][from][to],6000);
+                score+=Math.min(history[sideIndex][from][to]+(individualMovementCount<128?followUpScore(board,move,individualMovementCount)*66/64:0),6000);
             }
         }
         return score;
     }
     private final int [] orderScores =new int[256];
+    private final long[][] pickKeysAt=new long[300][256];
+    private final long[][] quiescenceKeysAt=new long[300][256];
+    private boolean prepareMoves(Board board,int[] moves,int moveCount,long[] pickKeys,int individualMovementCount,int tableMove)
+    {
+        boolean tableMoveFound=false;
+        for(int i=0;i<moveCount;i++)
+        {
+            int move=moves[i];
+            long orderScore;
+            if(move==tableMove)
+            {
+                orderScore=Integer.MAX_VALUE;
+                tableMoveFound=true;
+            }
+            else
+            {
+                orderScore=scoreMove(board,move,individualMovementCount);
+            }
+            pickKeys[i]=(orderScore<<32)|((long)(255-i)<<20)|move;
+        }
+        return tableMoveFound;
+    }
+    private static int pickMove(long[] pickKeys,int pickIndex,int moveCount)
+    {
+        if(pickIndex==0)
+        {
+            int bestIndex=0;
+            long bestKey=pickKeys[0];
+            for(int i=1;i<moveCount;i++)
+            {
+                if(pickKeys[i]>bestKey)
+                {
+                    bestKey=pickKeys[i];
+                    bestIndex=i;
+                }
+            }
+            pickKeys[bestIndex]=pickKeys[0];
+            pickKeys[0]=bestKey;
+        }
+        else if(pickIndex==1)
+        {
+            for(int i=2;i<moveCount;i++)
+            {
+                long key=pickKeys[i];
+                int j=i-1;
+                while(j>=1&&pickKeys[j]<key)
+                {
+                    pickKeys[j+1]=pickKeys[j];
+                    j--;
+                }
+                pickKeys[j+1]=key;
+            }
+        }
+        return (int)(pickKeys[pickIndex]&0xFFFFF);
+    }
     private int[] orderMoves(Board board,int[] moves,int individualMovementCount)
     {
         int n=moves.length;
@@ -727,11 +722,62 @@ public class Search
         {
             for(int moveNumber=1;moveNumber<64;moveNumber++)
             {
-                lateMoveReduction[depth][moveNumber]=(int)((88/100.0+Math.log(depth)*Math.log(moveNumber)*100.0/221)*1024);
+                lateMoveReduction[depth][moveNumber]=(int)((85/100.0+Math.log(depth)*Math.log(moveNumber)*100.0/212)*1024);
             }
         }
     }
     private final int [][] killers=new int[128][2];
+    private final short[][] followUpHistory=new short[832][832];
+    private final int[] movedPieceSquareAt=new int[150];
+    private void setMovedPieceSquare(int individualMovementCount,int move,Board board)
+    {
+        if(individualMovementCount<150)
+        {
+            int to=Move.unbitpackchangedPosition(move);
+            movedPieceSquareAt[individualMovementCount]=(board.squares[to]+6)*64+to;
+        }
+    }
+    private int earlierMove(int individualMovementCount,int pliesBack)
+    {
+        int ply=individualMovementCount-pliesBack;
+        if(ply<0||ply>=150)
+        {
+            return -1;
+        }
+        return movedPieceSquareAt[ply];
+    }
+    private int followUpScore(Board board,int move,int individualMovementCount)
+    {
+        int now=(board.squares[Move.unbitpackcurrentPosition(move)]+6)*64+Move.unbitpackchangedPosition(move);
+        int total=0;
+        int first=earlierMove(individualMovementCount,1);
+        if(first>=0)
+        {
+            total+=followUpHistory[first][now];
+        }
+        int second=earlierMove(individualMovementCount,2);
+        if(second>=0)
+        {
+            total+=followUpHistory[second][now];
+        }
+        return total;
+    }
+    private void updateFollowUp(int earlier,int now,int bonus)
+    {
+        if(earlier<0)
+        {
+            return;
+        }
+        int value=followUpHistory[earlier][now];
+        value+=bonus-value*Math.abs(bonus)/8192;
+        followUpHistory[earlier][now]=(short)value;
+    }
+    private void rewardFollowUp(Board board,int move,int individualMovementCount,int bonus)
+    {
+        int now=(board.squares[Move.unbitpackcurrentPosition(move)]+6)*64+Move.unbitpackchangedPosition(move);
+        updateFollowUp(earlierMove(individualMovementCount,1),now,bonus);
+        updateFollowUp(earlierMove(individualMovementCount,2),now,bonus);
+    }
     private final int[][][] history = new int[2][64][64];
     private static final int noEval=Integer.MIN_VALUE;
     private final int[] staticEvalAt=new int[130];
@@ -770,35 +816,24 @@ public class Search
     }
     private static boolean sliderBehind(Board board,int kingSquare,int throughSquare,boolean sliderIsWhite)
     {
-        int kingRow=kingSquare/8;
-        int kingColumn=kingSquare%8;
-        int rowGap=throughSquare/8-kingRow;
-        int columnGap=throughSquare%8-kingColumn;
-        if(rowGap!=0&&columnGap!=0&&Math.abs(rowGap)!=Math.abs(columnGap))
+        int direction=Bitboard.directionBetween[kingSquare][throughSquare];
+        if(direction<0)
         {
             return false;
         }
-        int rowStep=Integer.signum(rowGap);
-        int columnStep=Integer.signum(columnGap);
-        boolean straight=rowStep==0||columnStep==0;
-        int row=kingRow+rowStep;
-        int column=kingColumn+columnStep;
-        while(row>=0&&row<=7&&column>=0&&column<=7)
+        long blockers=Bitboard.rays[direction][kingSquare]&(board.whitePieces|board.blackPieces);
+        if(blockers==0)
         {
-            int piece=board.squares[row*8+column];
-            if(piece!=Board.EMPTY)
-            {
-                if((piece>0)!=sliderIsWhite)
-                {
-                    return false;
-                }
-                int pieceType=Math.abs(piece);
-                return pieceType==Board.Queen||(straight&&pieceType==Board.Rook)||(!straight&&pieceType==Board.Bishop);
-            }
-            row+=rowStep;
-            column+=columnStep;
+            return false;
         }
-        return false;
+        int blockerSquare=Bitboard.firstBlocker(direction,blockers);
+        int piece=board.squares[blockerSquare];
+        if((piece>0)!=sliderIsWhite)
+        {
+            return false;
+        }
+        int pieceType=Math.abs(piece);
+        return pieceType==Board.Queen||(direction<4&&pieceType==Board.Rook)||(direction>=4&&pieceType==Board.Bishop);
     }
     private static boolean leavesKingAttacked(Board board,int move,int ownKingSquare,boolean mover,boolean inCheck)
     {
@@ -965,6 +1000,13 @@ public class Search
                 counterMoves[from][to]=0;
             }
         }
+        for(short[] followUps:followUpHistory)
+        {
+            for(int i=0;i<followUps.length;i++)
+            {
+                followUps[i] = (short)(followUps[i]/2);
+            }
+        }
         currentCounterMove=0;
         rootMoves = orderMoves(board, rootMoves,0);
         int bestMove = rootMoves[0];
@@ -985,14 +1027,14 @@ public class Search
                 budgetNanos=softTimeMs*1000000L;
             }
             rootDepth=depth;
-            long softPercent=54;
+            long softPercent=61;
             if(depth>6&&stableCount>=3)
             {
-                softPercent=32;
+                softPercent=31;
             }
             if(depth>6&&stableCount==0)
             {
-                softPercent=71;
+                softPercent=76;
             }
             if(depth>6&&scoreFell)
             {
@@ -1002,7 +1044,7 @@ public class Search
             {
                 break;
             }
-            int window=45;
+            int window=38;
             int alpha;
             int beta;
             if(depth>=5)
@@ -1024,6 +1066,7 @@ public class Search
                 for (int move : rootMoves)
                 {
                     board.makeMove(move);
+                    setMovedPieceSquare(0,move,board);
                     int score;
                     if (firstRootMove) {
                         score = -negamax(board, depth - 1, 1, -beta, -alpha, true);
@@ -1075,7 +1118,7 @@ public class Search
             {
                 safeMove=bestMove;
             }
-            scoreFell=depth>1&&alpha<previousScore-20;
+            scoreFell=depth>1&&alpha<previousScore-22;
             previousScore=alpha;
             if(bestMove==previousBestMove)
             {
@@ -1179,24 +1222,15 @@ public class Search
         }
         int[] moves = MoveGenerator.generateMove(board,!inCheck);
         currentCounterMove=0;
-        moves=orderMoves(board,moves,inCheck?128:129);
-        int firstLosingCapture=moves.length;
-        if(!inCheck)
-        {
-            for(int i=0;i<moves.length;i++)
-            {
-                if(orderScores[i]<0)
-                {
-                    firstLosingCapture=i;
-                    break;
-                }
-            }
-        }
+        long[] pickKeys = quiescenceKeysAt[Math.min(individualMovementCount,299)];
+        int moveCount=moves.length;
+        prepareMoves(board,moves,moveCount,pickKeys,inCheck?128:129,0);
+        int firstLosingCapture=moveCount;
         boolean mover = board.whiteToMove;
         int legalMoveCount = 0;
         for(int moveIndex=0;moveIndex<firstLosingCapture;moveIndex++)
         {
-            int move=moves[moveIndex];
+            int move=pickMove(pickKeys,moveIndex,moveCount);
             if(!inCheck&&Move.unbitpackpromotionPosition(move)==0)
             {
                 int victim=Math.abs(board.squares[Move.unbitpackchangedPosition(move)]);
@@ -1204,7 +1238,7 @@ public class Search
                 {
                     victim=Board.Pawn;
                 }
-                if(standPat+value[victim]+211<=alpha)
+                if(standPat+value[victim]+229<=alpha)
                 {
                     continue;
                 }
