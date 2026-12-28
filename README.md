@@ -1,18 +1,18 @@
 
-# Gambit 1.1
+# Gambit 2.0
 
 A UCI chess engine written in Java by Taeyang Han.
 
 ## Why I built it
 
-I started the Gambit project in September 2026. Last September, I started a chess club at my school, and our coach is rated 2200. I seemed to lose to him every time, so I thought the only way to beat him was through what I am good at: programming. At first, Gambit lost to my coach every time. I found that the biggest problem was that it wasn't prioritizing king safety: it got into risky positions with an exposed king, and then one small mistake led to a defeat. Learning from that, I fixed the hand-written evaluation and then added an NNUE evaluation. Since then, it hasn't lost to a human, and it is currently rated around 2600 in Lichess blitz.
+I started the Gambit project in September 2026. Last September, I started a chess club at my school, and our coach is rated 2200. I seemed to lose to him every time, so I thought the only way to beat him was through what I am good at: programming. At first, Gambit lost to my coach every time. I found that the biggest problem was that it wasn't prioritizing king safety: it got into risky positions with an exposed king, and then one small mistake led to a defeat. Learning from that, I fixed the hand-written evaluation and then added an NNUE evaluation. Since then, it hasn't lost to a human, and it is currently rated around 2700 in Lichess blitz.
 
 ## Download
 
-- **Windows (no Java needed):** `Gambit-1.1-windows.zip`. Unzip it and point your GUI at
-  `Gambit-1.1\Gambit-1.1.exe`.
-- **Any OS with Java 25+:** `Gambit_1.1.jar`. Run it with
-  `java --add-modules jdk.incubator.vector -Xmx2g -jar Gambit_1.1.jar`
+- **Windows (no Java needed):** `Gambit-2.0-windows.zip`. Unzip it and point your GUI at
+  `Gambit-1.1\Gambit-2.0.exe`.
+- **Any OS with Java 25+:** `Gambit_2.0.jar`. Run it with
+  `java --add-modules jdk.incubator.vector -Xmx2g -jar Gambit_2.0.jar`
   (the `--add-modules` flag is required).
 
 The neural network (`gambit.nnue`) is built into both downloads. If the engine ever prints
@@ -31,11 +31,12 @@ No own opening book. Supports Syzygy endgame tablebases via SyzygyPath.
 
 ## How it works
 
+- Board: bitboards; legal move generation in check using pins and checkers.
 - Search: alpha-beta (PVS) with iterative deepening, aspiration windows, transposition table,
   null-move pruning, late move reductions, internal iterative reduction, killer / history /
-  countermove move ordering, singular extensions, quiescence search, Syzygy probing, Lazy SMP.
-- Evaluation: NNUE (768 -> 768x2 -> 1, SCReLU, mirrored inputs, 8 output buckets), trained on about 314 million positions from
-  Gambit's own self-play, with inference vectorized using the Java Vector API.
+  countermove / follow-up history move ordering, static exchange evaluation, reverse futility and late move pruning, singular extensions, quiescence search, Syzygy probing, Lazy SMP.
+- Evaluation: NNUE (768 -> 768x2 -> 1, SCReLU, mirrored inputs, 8 output buckets), trained on Gambit's own self-play games
+  and on positions taken from inside its own search, with inference vectorized using the Java Vector API.
 
 ## Lichess
 
