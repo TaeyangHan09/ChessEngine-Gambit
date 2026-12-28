@@ -1047,8 +1047,12 @@ public class Search
             }
             if(promo==Board.Bishop||promo==Board.Queen)
             {
-                reach = Bitboard.bishopAttack(to,remaining);
+                reach|= Bitboard.bishopAttack(to,remaining);
             }
+            return (reach&(1L<<enemyKingSquare))!=0;
+        }
+        if(Move.unbitpackcastlingPosition(move))
+        {
             return (Bitboard.rookAttack((from+to)/2,occupied&~(1L<<from))&(1L<<enemyKingSquare))!=0;
         }
         long checkSquares;
@@ -1067,7 +1071,7 @@ public class Search
                 checkSquares=straightCheck;
                 break;
             case Board.Queen:
-                checkSquares=diagonalCheck|diagonalCheck;
+                checkSquares=straightCheck|diagonalCheck;
                 break;
             default:
                 checkSquares=0;

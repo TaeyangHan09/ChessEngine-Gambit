@@ -76,7 +76,7 @@ public class Bitboard
     public static long between(int kingSquare,int sliderSquare)
     {
         long[] ray = rays[directionBetween[kingSquare][sliderSquare]];
-        return (ray[kingSquare]^ray[sliderSquare]&~(1L<<sliderSquare));
+        return (ray[kingSquare]^ray[sliderSquare])&~(1L<<sliderSquare);
     }
     public static int firstBlocker(int direction,long blockers)
     {
