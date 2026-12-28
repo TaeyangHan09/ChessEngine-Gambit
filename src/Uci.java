@@ -3,6 +3,7 @@ import java.io.InputStreamReader;
 public class Uci
 {
     private static Board board=Board.fromFen(Board.STARTING_POSITION);
+    private static boolean warmedUp=false;
     private static String[] lastPosition={"position","startpos"};
     public static String moveToString(int move)
     {
@@ -266,6 +267,23 @@ public class Uci
             }
             else if(command.equals("isready"))
             {
+                if(!warmedUp)
+                {
+                    warmedUp=true;
+                    java.io.PrintStream realOut=System.out;
+                    Board realBoard=board;
+                    System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+                    String[] warmPositions={"r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P4/2PBPN2/PP1N1PPP/R1BQ1RK1 w - - 0 8","8/5pk1/6p1/3R4/1r5P/6P1/5PK1/8 w - - 0 40"};
+                    for(String warmFen:warmPositions)
+                    {
+                        board=Board.fromFen(warmFen);
+                        handleGo("go movetime 400".split(" "));
+                        waitForSearch();
+                    }
+                    System.setOut(realOut);
+                    board=realBoard;
+                    TranspositionTable.clear();
+                }
                 System.out.println("readyok");
             }
             else if(command.equals("ucinewgame"))
@@ -283,6 +301,7 @@ public class Uci
             else if(command.equals("go"))
             {
                 waitForSearch();
+                warmedUp=true;
                 handleGo(t);
             }
             else if(command.equals("ponderhit"))
