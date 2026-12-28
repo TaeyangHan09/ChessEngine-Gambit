@@ -431,6 +431,9 @@ public class Board {
     }
     public void unmakeMove()
     {
+        int leftSlot=individualmoveCount%Nnue.accumulatorStackSize;
+        accumulatorReady[0][leftSlot]=false;
+        accumulatorReady[1][leftSlot]=false;
         individualmoveCount--;
         int move = moveHistory[individualmoveCount];
         int from = Move.unbitpackcurrentPosition(move);
@@ -576,6 +579,9 @@ public class Board {
     }
     public void unmakeNullMove()
     {
+        int leftSlot=individualmoveCount%Nnue.accumulatorStackSize;
+        accumulatorReady[0][leftSlot]=false;
+        accumulatorReady[1][leftSlot]=false;
         individualmoveCount--;
         whiteToMove=!whiteToMove;
         enPassantSquare=enPassantHistory[individualmoveCount];
