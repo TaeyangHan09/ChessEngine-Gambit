@@ -10,7 +10,7 @@ I started the Gambit project in September 2026. Last September, I started a ches
 ## Download
 
 - **Windows (no Java needed):** `Gambit-2.0-windows.zip`. Unzip it and point your GUI at
-  `Gambit-1.1\Gambit-2.0.exe`.
+  `Gambit-2.0\Gambit-2.0.exe`.
 - **Any OS with Java 25+:** `Gambit_2.0.jar`. Run it with
   `java --add-modules jdk.incubator.vector -Xmx2g -jar Gambit_2.0.jar`
   (the `--add-modules` flag is required).
