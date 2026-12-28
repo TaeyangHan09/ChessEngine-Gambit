@@ -25,6 +25,9 @@ public class Board {
     private int individualmoveCount = 0;
     public final short[][] whiteAccumulator=new short[Nnue.accumulatorStackSize][Nnue.hiddenSize];
     public final short[][] blackAccumulator=new short[Nnue.accumulatorStackSize][Nnue.hiddenSize];
+    private final short[] clamped= new short[Nnue.hiddenSize*2];
+    private final short[] product = new short[Nnue.hiddenSize*2];
+    private final int[] pairSum =new int[Nnue.hiddenSize];
     private final boolean[][] accumulatorReady=new boolean[2][Nnue.accumulatorStackSize];
     public int pieceCount=0;
     public final long[] pieceBitboard= new long[13];
@@ -142,9 +145,9 @@ public class Board {
         updateAccumulators();
         if(whiteToMove)
         {
-            return Nnue.evaluate(whiteAccumulator[individualmoveCount%Nnue.accumulatorStackSize],blackAccumulator[individualmoveCount%Nnue.accumulatorStackSize],pieceCount);
+            return Nnue.evaluate(whiteAccumulator[individualmoveCount%Nnue.accumulatorStackSize],blackAccumulator[individualmoveCount%Nnue.accumulatorStackSize],pieceCount,clamped, product, pairSum);
         }
-        return Nnue.evaluate(blackAccumulator[individualmoveCount%Nnue.accumulatorStackSize],whiteAccumulator[individualmoveCount%Nnue.accumulatorStackSize],pieceCount);
+        return Nnue.evaluate(blackAccumulator[individualmoveCount%Nnue.accumulatorStackSize],whiteAccumulator[individualmoveCount%Nnue.accumulatorStackSize],pieceCount, clamped, product,pairSum);
     }
     public int lastMove()
     {

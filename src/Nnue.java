@@ -19,8 +19,8 @@ public class Nnue
     private static final VectorSpecies<Integer> wideLanes=IntVector.SPECIES_PREFERRED;
     private static short[] featureWeights=new short[0];
     private static short[] featureBias=new short[0];
-    private static int[] ownOutputWeights=new int[0];
-    private static int[] enemyOutputWeights =new int[0];
+    private static short[] ownOutputWeights=new short[0];
+    private static short[] enemyOutputWeights =new short[0];
     private static int[] outputBias=new int[1];
     public static int outputBuckets=1;
     public static boolean mirrored=false;
@@ -106,17 +106,17 @@ public class Nnue
             {
                 newFeatureBias[i]= buffer.getShort();
             }
-            int[] newOwnOutputWeights=new int[buckets*size];
-            int[] newEnemyOutputWeights=new int[buckets*size];
+            short[] newOwnOutputWeights=new short[buckets*size];
+            short[] newEnemyOutputWeights=new short[buckets*size];
             for(int bucket=0;bucket<buckets;bucket++)
             {
                 for(int i=0;i<size;i++)
                 {
-                    newOwnOutputWeights[bucket*size+i]=buffer.getShort();
+                    newOwnOutputWeights[bucket*size+i]=outputWeight(buffer.getShort());
                 }
                 for(int i=0;i<size;i++)
                 {
-                    newEnemyOutputWeights[bucket*size+i]=buffer.getShort();
+                    newEnemyOutputWeights[bucket*size+i]=outputWeight(buffer.getShort());
                 }
             }
             int[] newOutputBias=new int[buckets];
@@ -243,7 +243,22 @@ public class Nnue
             castleFeature(after,featureIndex(perspective,rook,castleRookFrom,kingView),featureIndex(perspective,rook,castleRookTo,kingView));
         }
     }
-    public static int evaluate(short[] ownAccumulator,short[] enemyAccumulator,int pieceCount)
+    private static short outputWeight(short weight)
+    {
+        if(Math.abs(weight)>128)
+        {
+            throw new IllegalArgumentException("output weight too humongous for 16bit math");
+        }
+        return weight;
+    }
+    private static void multiplyPairs(short[] first,short[] second,int[] result, int count)
+    {
+        for(int i=0;i<count;i++)
+        {
+            result[i]=first[2*i]*second[2*i]+first[2*i+1]*second[2*i+1];
+        }
+    }
+    public static int evaluate(short[] ownAccumulator,short[] enemyAccumulator,int pieceCount, short[] clamped, short[] product, int[] pairSum)
     {
         int bucket=0;
         if(outputBuckets==8)
@@ -251,18 +266,20 @@ public class Nnue
             bucket=(pieceCount-2)/4;
         }
         int weightOffset=bucket*hiddenSize;
-        IntVector sum =IntVector.zero(wideLanes);
-        int half=wideLanes.length();
         for(int i=0;i<hiddenSize;i+= lanes.length())
         {
             ShortVector ownShort=ShortVector.fromArray(lanes,ownAccumulator,i).max((short)0).min((short)QA);
             ShortVector enemyShort=ShortVector.fromArray(lanes,enemyAccumulator,i).max((short)0).min((short)QA);
-            for(int part=0;part<2;part++)
-            {
-                IntVector own=(IntVector)ownShort.convertShape(VectorOperators.S2I,wideLanes,part);
-                IntVector enemy=(IntVector)enemyShort.convertShape(VectorOperators.S2I,wideLanes,part);
-                sum=sum.add(own.mul(own).mul(IntVector.fromArray(wideLanes,ownOutputWeights,weightOffset+i+part*half))).add(enemy.mul(enemy).mul(IntVector.fromArray(wideLanes,enemyOutputWeights,weightOffset+i+part*half)));
-            }
+            ownShort.intoArray(clamped,i);
+            enemyShort.intoArray(clamped,hiddenSize+i);
+            ownShort.mul(ShortVector.fromArray(lanes,ownOutputWeights,weightOffset+i)).intoArray(product,i);
+            enemyShort.mul(ShortVector.fromArray(lanes,enemyOutputWeights,weightOffset+i)).intoArray(product,hiddenSize+i);
+        }
+        multiplyPairs(clamped,product,pairSum,hiddenSize);
+        IntVector sum = IntVector.zero(wideLanes);
+        for(int i= 0;i<hiddenSize;i+=wideLanes.length())
+        {
+            sum=sum.add(IntVector.fromArray(wideLanes,pairSum,i));
         }
         int output=sum.reduceLanes(VectorOperators.ADD);
         output/=QA;
