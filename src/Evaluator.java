@@ -448,11 +448,20 @@ public class Evaluator
     private static final int tempoBonus=17;
     private static final int rookOpenFileBonus=15;
     private static final int rookSemiOpenFileBonus=12;
+    private static int materialWeight(Board board)
+    {
+        long[] pieceBitboard=board.pieceBitboard;
+        int pawnCount=Long.bitCount(pieceBitboard[6+Board.Pawn]|pieceBitboard[6-Board.Pawn]);
+        int minorCount=Long.bitCount(pieceBitboard[6+Board.Knight]|pieceBitboard[6-Board.Knight]|pieceBitboard[6+Board.Bishop]|pieceBitboard[6-Board.Bishop]);
+        int rookCount=Long.bitCount(pieceBitboard[6+Board.Rook]|pieceBitboard[6-Board.Rook]);
+        int queenCount=Long.bitCount(pieceBitboard[6+Board.Queen]|pieceBitboard[6-Board.Queen]);
+        return 6256+115*pawnCount+18*(3*minorCount+5*rookCount+9*queenCount);
+    }
     public static int evaluate(Board board)
     {
         if(Nnue.ready)
         {
-            return  board.nnueEvaluate();
+            return  board.nnueEvaluate()*materialWeight(board)/8192;
         }
         int score = 0;
         int gamePhase=0;

@@ -105,7 +105,7 @@ public class Search
         int staticEval=0;
         if(!inCheck)
         {
-            staticEval=Evaluator.evaluate(board);
+            staticEval=evaluatePosition(board);
         }
         int rawEval=staticEval;
         if(!inCheck&&transpositionTableIndex!=-1)
@@ -479,6 +479,18 @@ public class Search
         return bestScore;
     }
     private final int[] excludedMoveAt=new int[130];
+    private int optimism=0;
+    private boolean rootWhite=true;
+    private int evaluatePosition(Board board)
+    {
+        int score=Evaluator.evaluate(board);
+        int optimismShare=optimism*board.pieceCount/32;
+        if(board.whiteToMove==rootWhite)
+        {
+            return score+optimismShare;
+        }
+        return score-optimismShare;
+    }
     private int rootDepth=0;
     private static final int[] value = {0,100,320,330,500,900,20000};
     private static final int[] futilityMargin={0,165,322,479,636};
@@ -1298,6 +1310,8 @@ public class Search
                 budgetNanos=softTimeMs*1000000L;
             }
             rootDepth=depth;
+            rootWhite=board.whiteToMove;
+            optimism= 8* previousScore/(Math.abs(previousScore)+90);
             long softPercent=61;
             if(depth>6&&stableCount>=3)
             {
@@ -1479,7 +1493,7 @@ public class Search
         int standPat=0;
         if(!inCheck)
         {
-            int currentEval = Evaluator.evaluate(board);
+            int currentEval = evaluatePosition(board);
             standPat=currentEval;
             if(currentEval>=beta)
             {
