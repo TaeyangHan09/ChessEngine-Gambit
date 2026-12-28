@@ -41,7 +41,11 @@ public class MoveGenerator
         return generateMove(board,false);
     }
     private static final ThreadLocal<int[]> Messi=ThreadLocal.withInitial(()->new int[256]);
-    public static int[] generateMove(Board board,boolean capturesOnly)
+    public static int[] generateMove(Board board, boolean capturesOnly)
+    {
+        return generateMove(board,capturesOnly,false);
+    }
+    public static int[] generateMove(Board board,boolean capturesOnly,boolean inCheck)
     {
         int[] moves = Messi.get();
         int count = 0;
@@ -50,6 +54,26 @@ public class MoveGenerator
         long enemyPiece=pieceIsWhite?board.blackPieces:board.whitePieces;
         long occupied=ownPiece|enemyPiece;
         long remainingPieces=ownPiece;
+        long allowed=-1L;
+        if(inCheck)
+        {
+            int ownKingSquare = board.kingSquare[pieceIsWhite?0:1];
+            long checkers = attackerOf(board,ownKingSquare,!pieceIsWhite);
+            if((checkers&(checkers-1))!=0)
+            {
+                remainingPieces=1L<<ownKingSquare;
+            }
+            else
+            {
+                int checkerSquare =Long.numberOfTrailingZeros(checkers);
+                allowed=checkers;
+                if(Bitboard.directionBetween[ownKingSquare][checkerSquare]>=0)
+                {
+                    allowed|=Bitboard.between(ownKingSquare,checkerSquare);
+                }
+                remainingPieces&=~shields(board,ownKingSquare,!pieceIsWhite,ownPiece);
+            }
+        }
         while(remainingPieces!=0)
         {
             int square = Long.numberOfTrailingZeros(remainingPieces);
@@ -57,12 +81,17 @@ public class MoveGenerator
             int pieceType = Math.abs(board.squares[square]);
             if(pieceType==Board.Knight)
             {
-                count=addJump(moves,count,square,Bitboard.horsyAttack[square]&~ownPiece,enemyPiece,capturesOnly);
+                count=addJump(moves,count,square,Bitboard.horsyAttack[square]&~ownPiece&allowed,enemyPiece,capturesOnly);
             }
             else if(pieceType==Board.King)
             {
-                count=addJump(moves,count,square,Bitboard.kingAttack[square]&~ownPiece,enemyPiece,capturesOnly);
-                if(!capturesOnly)
+                long kingTargets = Bitboard.kingAttack[square]&~ownPiece;
+                if(inCheck)
+                {
+                    kingTargets=safeKingTargets(board,square,kingTargets,pieceIsWhite);
+                }
+                count=addJump(moves,count,square,kingTargets,enemyPiece,capturesOnly);
+                if(!capturesOnly&&!inCheck)
                 {
                     if(pieceIsWhite&&square==60&&board.whiteKingside)
                     {
@@ -100,15 +129,15 @@ public class MoveGenerator
             }
             else if(pieceType==Board.Rook)
             {
-                count=sliders(moves,count,square,0,4,occupied,ownPiece,enemyPiece,capturesOnly);
+                count=sliders(moves,count,square,0,4,occupied,ownPiece,enemyPiece,allowed,capturesOnly);
             }
             else if(pieceType==Board.Bishop)
             {
-                count=sliders(moves,count,square,4,8,occupied,ownPiece,enemyPiece,capturesOnly);
+                count=sliders(moves,count,square,4,8,occupied,ownPiece,enemyPiece,allowed,capturesOnly);
             }
             else if(pieceType==Board.Queen)
             {
-                count=sliders(moves,count,square,0,8,occupied,ownPiece,enemyPiece,capturesOnly);
+                count=sliders(moves,count,square,0,8,occupied,ownPiece,enemyPiece,allowed,capturesOnly);
             }
             else if(pieceType==Board.Pawn)
             {
@@ -132,11 +161,15 @@ public class MoveGenerator
                 int changedoneStep =square+direction;
                 if((occupied&(1L<<changedoneStep))==0)
                 {
+                    boolean oneStepAllowed=(allowed&(1L<<changedoneStep))!=0;
                     if(oneStep==promotionRow)
                     {
-                        count=addPromotions(moves,count,square,changedoneStep,false,capturesOnly);
+                        if(oneStepAllowed)
+                        {
+                            count=addPromotions(moves,count,square,changedoneStep,false,capturesOnly);
+                        }
                     }
-                    else if(!capturesOnly)
+                    else if(!capturesOnly&&oneStepAllowed)
                     {
                         moves[count]=Move.bitpack(square,changedoneStep,0,false,false,false,false);
                         count++;
@@ -144,7 +177,7 @@ public class MoveGenerator
                     if(row==startingRow&&!capturesOnly)
                     {
                         int twoStreps=changedoneStep+direction;
-                        if((occupied&(1L<<twoStreps))==0)
+                        if((occupied&(1L<<twoStreps))==0&&(allowed&(1L<<twoStreps))!=0)
                         {
                             moves[count]=Move.bitpack(square,twoStreps,0,false,false,true,false);
                             count++;
@@ -156,7 +189,7 @@ public class MoveGenerator
                 {
                     int capturedSquare=Long.numberOfTrailingZeros(pawnTargets);
                     pawnTargets&=pawnTargets-1;
-                    if((enemyPiece&(1L<<capturedSquare))!=0)
+                    if((enemyPiece&allowed&(1L<<capturedSquare))!=0)
                     {
                         if(oneStep==promotionRow)
                         {
@@ -193,11 +226,11 @@ public class MoveGenerator
         }
         return count;
     }
-    private static int sliders(int[] moves,int count,int square,int firstDirection,int lastDirection,long occupied,long ownPiece,long enemyPiece,boolean captureOnly)
+    private static int sliders(int[] moves,int count,int square,int firstDirection,int lastDirection,long occupied,long ownPiece,long enemyPiece,long allowed, boolean captureOnly)
     {
         for(int direction=firstDirection;direction<lastDirection;direction++)
         {
-            long targets=Bitboard.rayAttack(direction,square,occupied)&~ownPiece;
+            long targets=Bitboard.rayAttack(direction,square,occupied)&~ownPiece&allowed;
             if(captureOnly)
             {
                 targets&=enemyPiece;
@@ -280,6 +313,66 @@ public class MoveGenerator
         }
         long diagonalAttacker=pieceBitboard[sign*Board.Bishop+6]|queens;
         return(Bitboard.diagonalLines[square]&diagonalAttacker)!=0&&(Bitboard.bishopAttack(square,occupied)&diagonalAttacker)!=0;
+    }
+    public static long attackerOf(Board board,int square,boolean byWhite)
+    {
+        int sign=byWhite?1:-1;
+        long[] pieceBitboard = board.pieceBitboard;
+        long occupied = board.whitePieces|board.blackPieces;
+        long queens=pieceBitboard[sign*Board.Queen+6];
+        return(Bitboard.pawnAttacks[byWhite?1:0][square]&pieceBitboard[sign*Board.Pawn+6])|(Bitboard.horsyAttack[square]&pieceBitboard[sign*Board.Knight+6])|(Bitboard.rookAttack(square,occupied)&(pieceBitboard[sign*Board.Rook+6]|queens))|(Bitboard.bishopAttack(square,occupied)&(pieceBitboard[sign*Board.Bishop+6]|queens));
+    }
+    public static long shields(Board board,int kingSquare, boolean sliderIsWhite, long shieldPieces)
+    {
+        int sign=sliderIsWhite?1:-1;
+        long[] pieceBitboard=board.pieceBitboard;
+        long occupied =board.whitePieces|board.blackPieces;
+        long queens=pieceBitboard[sign*Board.Queen+6];
+        long remainingSliders = (Bitboard.straightLines[kingSquare]&(pieceBitboard[sign*Board.Rook+6]|queens))|(Bitboard.diagonalLines[kingSquare]&(pieceBitboard[sign*Board.Bishop+6]|queens));
+        long shield=0;
+        while(remainingSliders!=0)
+        {
+            int sliderSquare=Long.numberOfTrailingZeros(remainingSliders);
+            remainingSliders&=remainingSliders-1;
+            long blockers= Bitboard.between(kingSquare,sliderSquare)&occupied;
+            if((blockers&(blockers-1))==0)
+            {
+                shield|=blockers&shieldPieces;
+            }
+        }
+        return shield;
+    }
+    public static boolean isKingStepAttacked(Board board,int kingSquare,int square,boolean byWhite)
+    {
+        int sign=byWhite?1:-1;
+        long[] pieceBitboard = board.pieceBitboard;
+        if((Bitboard.pawnAttacks[byWhite?1:0][square]&pieceBitboard[sign*Board.Pawn+6])!=0||(Bitboard.horsyAttack[square]&pieceBitboard[sign*Board.Knight+6])!=0||(Bitboard.kingAttack[square]&pieceBitboard[sign*Board.King+6])!=0)
+        {
+            return true;
+        }
+        long occupied=(board.whitePieces|board.blackPieces)&~(1L<<kingSquare);
+        long queens = pieceBitboard[sign*Board.Queen+6];
+        long straightAttacker = pieceBitboard[sign*Board.Rook+6]|queens;
+        if((Bitboard.straightLines[square]&straightAttacker)!=0&&(Bitboard.rookAttack(square,occupied)&straightAttacker)!=0)
+        {
+            return true;
+        }
+        long diagonalAttacker = pieceBitboard[sign*Board.Bishop+6]|queens;
+        return (Bitboard.diagonalLines[square]&diagonalAttacker)!=0&&(Bitboard.bishopAttack(square,occupied)&diagonalAttacker)!=0;
+    }
+    private static long safeKingTargets(Board board,int kingSquare,long targets,boolean white)
+    {
+        long safe=0;
+        while(targets!=0)
+        {
+            int square=Long.numberOfTrailingZeros(targets);
+            targets&=targets-1;
+            if(!isKingStepAttacked(board, kingSquare,square,!white))
+            {
+                safe|=1L<<square;
+            }
+        }
+        return safe;
     }
     public static boolean isKingAttacked(Board board,boolean white)
     {
