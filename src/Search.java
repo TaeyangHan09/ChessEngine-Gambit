@@ -54,7 +54,12 @@ public class Search
             singularTableFlag=TranspositionTable.flagAt(transpositionTableIndex);
             singularTableDepth=TranspositionTable.depthAt(transpositionTableIndex);
         }
-        if(excludedMove==0&&transpositionTableIndex!=-1&&TranspositionTable.depthAt(transpositionTableIndex)>=depth)
+        int neededDepth=depth;
+        if(depth>=2&&tableMove==0)
+        {
+            neededDepth=depth-1;
+        }
+        if(excludedMove==0&&transpositionTableIndex!=-1&&TranspositionTable.depthAt(transpositionTableIndex)>=neededDepth)
         {
             int transpositionTableScore = scorefromTable(TranspositionTable.scoreAt(transpositionTableIndex),individualMovementCount);
             int transpositionTableFlag = TranspositionTable.flagAt(transpositionTableIndex);
@@ -70,6 +75,10 @@ public class Search
             {
                 return transpositionTableScore;
             }
+        }
+        if(beta-alpha==1&&excludedMove==0&&transpositionTableIndex!=-1&&singularTableFlag!=TranspositionTable.upper&&singularTableDepth>=depth-4&&singularTableScore>=beta+300&&Math.abs(singularTableScore)<checkmate-1000&&Math.abs(beta)<checkmate-1000)
+        {
+            return beta+300;
         }
         if(tablebasePieces>0&&board.pieceCount<=tablebasePieces&&board.halfmoveClock==0)
         {
@@ -124,13 +133,28 @@ public class Search
         {
             improving=true;
         }
+        if(!inCheck&&rawEval>=beta)
+        {
+            improving=true;
+        }
         int improvingStep=0;
         if(improving)
         {
             improvingStep=1;
         }
         boolean pvNode=beta-alpha>1;
-        if(!pvNode&&!inCheck&&depth<=3&&beta<checkmate-1000&&beta>-checkmate+1000&&staticEval-(121*depth-98*improvingStep)>=beta)
+        int futureMargin=121*depth-98*improvingStep;
+        if(depth>3)
+        {
+            futureMargin+=40*(depth-3)*(depth-3);
+        }
+        int lastMove=board.lastMove();
+        if(lastMove!=0&&!Move.unbitpackcapturePosition(lastMove)&&Move.unbitpackpromotionPosition(lastMove)==0)
+        {
+            int lastMoveHistory=history[board.whiteToMove?1:0][Move.unbitpackcurrentPosition(lastMove)][Move.unbitpackchangedPosition(lastMove)];
+            futureMargin+=Math.max(-50,Math.min(50,lastMoveHistory/16));
+        }
+        if(!pvNode&&!inCheck&&excludedMove==0&&depth<=6&&beta<checkmate-1000&&beta>-checkmate+1000&&staticEval-futureMargin>=beta)
         {
             return staticEval;
         }
@@ -142,6 +166,10 @@ public class Search
                 movedPieceSquareAt[individualMovementCount]=-1;
             }
             int nullMoveReduction=(2438+depth*313+Math.min(3072,(staticEval-beta)*74/64))>>10;
+            if(tableMove!=0&&Move.unbitpackcapturePosition(tableMove))
+            {
+                nullMoveReduction++;
+            }
             int nullDepth=depth-1-nullMoveReduction;
             if(nullDepth<0)
             {
